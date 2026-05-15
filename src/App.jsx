@@ -1,8 +1,42 @@
-export default function App() {
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./auth/AuthContext.jsx";
+import ProtectedRoute from "./auth/ProtectedRoute.jsx";
+import Layout from "./components/Layout.jsx";
+import UserMenu from "./components/UserMenu.jsx";
+import LoginPage from "./pages/LoginPage.jsx";
+import RegisterPage from "./pages/RegisterPage.jsx";
+
+function Placeholder({ title }) {
   return (
     <div style={{ padding: 24 }}>
-      <h1 style={{ margin: 0 }}>OspanRamazan ToDo</h1>
-      <p style={{ color: "var(--text-muted)" }}>Frontend bootstrap in progress…</p>
+      <h2 style={{ marginTop: 0 }}>{title}</h2>
+      <p style={{ color: "var(--text-muted)" }}>Coming next.</p>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route
+            element={
+              <ProtectedRoute>
+                <Layout topBarRight={<UserMenu />} />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/tasks" element={<Placeholder title="Tasks" />} />
+            <Route path="/projects" element={<Placeholder title="Projects" />} />
+            <Route path="/categories" element={<Placeholder title="Categories" />} />
+            <Route path="/tags" element={<Placeholder title="Tags" />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/tasks" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
