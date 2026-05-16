@@ -5,6 +5,7 @@ import Layout from "./components/Layout.jsx";
 import UserMenu from "./components/UserMenu.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
+import TasksScreen from "./pages/TasksScreen.jsx";
 
 function Placeholder({ title }) {
   return (
@@ -29,7 +30,7 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            <Route path="/tasks" element={<Placeholder title="Tasks" />} />
+            <Route path="/tasks" element={<TasksScreen />} />
             <Route path="/projects" element={<Placeholder title="Projects" />} />
             <Route path="/categories" element={<Placeholder title="Categories" />} />
             <Route path="/tags" element={<Placeholder title="Tags" />} />
