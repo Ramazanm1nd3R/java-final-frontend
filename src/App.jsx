@@ -6,6 +6,7 @@ import UserMenu from "./components/UserMenu.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import TasksScreen from "./pages/TasksScreen.jsx";
+import ProjectsPage from "./pages/ProjectsPage.jsx";
 
 function Placeholder({ title }) {
   return (
@@ -31,7 +32,7 @@ export default function App() {
             }
           >
             <Route path="/tasks" element={<TasksScreen />} />
-            <Route path="/projects" element={<Placeholder title="Projects" />} />
+            <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/categories" element={<Placeholder title="Categories" />} />
             <Route path="/tags" element={<Placeholder title="Tags" />} />
           </Route>
