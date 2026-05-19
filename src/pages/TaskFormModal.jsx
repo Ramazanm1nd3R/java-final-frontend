@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import Modal from "../components/Modal.jsx";
-import { categoryApi, projectApi, tagApi, taskApi } from "../api/endpoints.js";
+import { categoryApi, commentApi, projectApi, tagApi, taskApi } from "../api/endpoints.js";
 import "../components/ui.css";
+import "./TaskFormModal.css";
 
 const STATUSES = ["TODO", "IN_PROGRESS", "DONE", "CANCELLED"];
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
+const TABS = ["details", "comments"];
 
 const EMPTY = {
   title: "",
@@ -19,12 +21,17 @@ const EMPTY = {
 
 export default function TaskFormModal({ open, task, onClose, onSaved }) {
   const isEdit = Boolean(task);
+  const [tab, setTab] = useState("details");
   const [form, setForm] = useState(EMPTY);
   const [projects, setProjects] = useState([]);
   const [categories, setCategories] = useState([]);
   const [tags, setTags] = useState([]);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const [comments, setComments] = useState([]);
+  const [newComment, setNewComment] = useState("");
+  const [commentBusy, setCommentBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -39,6 +46,7 @@ export default function TaskFormModal({ open, task, onClose, onSaved }) {
 
   useEffect(() => {
     if (open) {
+      setTab("details");
       setForm(task
         ? {
             title: task.title || "",
@@ -52,8 +60,15 @@ export default function TaskFormModal({ open, task, onClose, onSaved }) {
           }
         : EMPTY);
       setError(null);
+      setNewComment("");
     }
   }, [open, task]);
+
+  useEffect(() => {
+    if (open && isEdit && tab === "comments") {
+      commentApi.byTask(task.id).then(setComments).catch(() => setComments([]));
+    }
+  }, [open, isEdit, tab, task]);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -92,94 +107,168 @@ export default function TaskFormModal({ open, task, onClose, onSaved }) {
     }
   };
 
+  const addComment = async (e) => {
+    e.preventDefault();
+    if (!newComment.trim()) return;
+    setCommentBusy(true);
+    try {
+      const created = await commentApi.create({ taskId: task.id, content: newComment.trim() });
+      setComments((cs) => [...cs, created]);
+      setNewComment("");
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to add comment");
+    } finally {
+      setCommentBusy(false);
+    }
+  };
+
+  const removeComment = async (c) => {
+    if (!confirm("Delete this comment?")) return;
+    try {
+      await commentApi.remove(c.id);
+      setComments((cs) => cs.filter((x) => x.id !== c.id));
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to delete comment");
+    }
+  };
+
   return (
     <Modal
       open={open}
-      title={isEdit ? `Edit task #${task.id}` : "New task"}
+      title={isEdit ? `Task #${task.id}` : "New task"}
       onClose={onClose}
-      width={520}
+      width={560}
       footer={
-        <>
-          <button type="button" className="btn" onClick={onClose} disabled={saving}>
-            Cancel
-          </button>
-          <button type="submit" form="task-form" className="btn btn--primary" disabled={saving}>
-            {saving ? "Saving…" : isEdit ? "Save changes" : "Create task"}
-          </button>
-        </>
+        tab === "details" ? (
+          <>
+            <button type="button" className="btn" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="submit" form="task-form" className="btn btn--primary" disabled={saving}>
+              {saving ? "Saving…" : isEdit ? "Save changes" : "Create task"}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn" onClick={onClose}>Close</button>
+        )
       }
     >
-      <form id="task-form" onSubmit={submit} className="auth__form">
-        {error && <div className="auth__error">{error}</div>}
-
-        <div className="field">
-          <label className="field__label">Title</label>
-          <input className="input" value={form.title} onChange={set("title")} required maxLength={200} />
+      {isEdit && (
+        <div className="tabs">
+          {TABS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`tabs__btn${tab === t ? " tabs__btn--active" : ""}`}
+              onClick={() => setTab(t)}
+            >
+              {t.charAt(0).toUpperCase() + t.slice(1)}
+            </button>
+          ))}
         </div>
+      )}
 
-        <div className="field">
-          <label className="field__label">Description</label>
-          <textarea className="textarea" value={form.description} onChange={set("description")} maxLength={2000} />
-        </div>
+      {error && <div className="auth__error">{error}</div>}
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      {tab === "details" && (
+        <form id="task-form" onSubmit={submit} className="auth__form">
           <div className="field">
-            <label className="field__label">Status</label>
-            <select className="select" value={form.status} onChange={set("status")}>
-              {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+            <label className="field__label">Title</label>
+            <input className="input" value={form.title} onChange={set("title")} required maxLength={200} />
+          </div>
+
+          <div className="field">
+            <label className="field__label">Description</label>
+            <textarea className="textarea" value={form.description} onChange={set("description")} maxLength={2000} />
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div className="field">
+              <label className="field__label">Status</label>
+              <select className="select" value={form.status} onChange={set("status")}>
+                {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label className="field__label">Priority</label>
+              <select className="select" value={form.priority} onChange={set("priority")}>
+                {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div className="field">
+              <label className="field__label">Due date</label>
+              <input type="date" className="input" value={form.dueDate} onChange={set("dueDate")} />
+            </div>
+            <div className="field">
+              <label className="field__label">Project</label>
+              <select className="select" value={form.projectId} onChange={set("projectId")} required>
+                <option value="" disabled>Select project</option>
+                {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label className="field__label">Category</label>
+            <select className="select" value={form.categoryId} onChange={set("categoryId")}>
+              <option value="">No category</option>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <div className="field">
-            <label className="field__label">Priority</label>
-            <select className="select" value={form.priority} onChange={set("priority")}>
-              {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </div>
-        </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <div className="field">
-            <label className="field__label">Due date</label>
-            <input type="date" className="input" value={form.dueDate} onChange={set("dueDate")} />
+            <label className="field__label">Tags</label>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {tags.length === 0 && <span className="page__subtitle">No tags yet.</span>}
+              {tags.map((t) => {
+                const active = form.tagIds.includes(String(t.id));
+                return (
+                  <button
+                    type="button"
+                    key={t.id}
+                    className={`tag-pill${active ? " tag-pill--status-IN_PROGRESS" : ""}`}
+                    style={{ cursor: "pointer" }}
+                    onClick={() => toggleTag(t.id)}
+                  >
+                    {t.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="field">
-            <label className="field__label">Project</label>
-            <select className="select" value={form.projectId} onChange={set("projectId")} required>
-              <option value="" disabled>Select project</option>
-              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </div>
-        </div>
+        </form>
+      )}
 
-        <div className="field">
-          <label className="field__label">Category</label>
-          <select className="select" value={form.categoryId} onChange={set("categoryId")}>
-            <option value="">No category</option>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
-
-        <div className="field">
-          <label className="field__label">Tags</label>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {tags.length === 0 && <span className="page__subtitle">No tags yet.</span>}
-            {tags.map((t) => {
-              const active = form.tagIds.includes(String(t.id));
-              return (
-                <button
-                  type="button"
-                  key={t.id}
-                  className={`tag-pill${active ? " tag-pill--status-IN_PROGRESS" : ""}`}
-                  style={{ cursor: "pointer", border: "1px solid var(--border)" }}
-                  onClick={() => toggleTag(t.id)}
-                >
-                  {t.name}
-                </button>
-              );
-            })}
+      {tab === "comments" && isEdit && (
+        <div className="comments">
+          <div className="comments__list">
+            {comments.length === 0 && <div className="empty">No comments yet.</div>}
+            {comments.map((c) => (
+              <div key={c.id} className="comment">
+                <div className="comment__head">
+                  <strong>{c.authorUsername}</strong>
+                  <span className="comment__time">{new Date(c.createdAt).toLocaleString()}</span>
+                  <button type="button" className="btn btn--ghost" onClick={() => removeComment(c)}>×</button>
+                </div>
+                <div className="comment__body">{c.content}</div>
+              </div>
+            ))}
           </div>
+          <form onSubmit={addComment} className="comments__form">
+            <textarea
+              className="textarea"
+              placeholder="Write a comment…"
+              value={newComment}
+              onChange={(e) => setNewComment(e.target.value)}
+              maxLength={2000}
+            />
+            <button type="submit" className="btn btn--primary" disabled={commentBusy || !newComment.trim()}>
+              {commentBusy ? "Sending…" : "Post comment"}
+            </button>
+          </form>
         </div>
-      </form>
+      )}
     </Modal>
   );
 }
