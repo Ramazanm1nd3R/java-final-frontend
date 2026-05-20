@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import Modal from "../components/Modal.jsx";
-import { categoryApi, commentApi, projectApi, tagApi, taskApi } from "../api/endpoints.js";
+import { attachmentApi, categoryApi, commentApi, projectApi, tagApi, taskApi } from "../api/endpoints.js";
 import "../components/ui.css";
 import "./TaskFormModal.css";
 
 const STATUSES = ["TODO", "IN_PROGRESS", "DONE", "CANCELLED"];
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
-const TABS = ["details", "comments"];
+const TABS = ["details", "comments", "attachments"];
 
 const EMPTY = {
   title: "",
@@ -32,6 +32,9 @@ export default function TaskFormModal({ open, task, onClose, onSaved }) {
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState("");
   const [commentBusy, setCommentBusy] = useState(false);
+
+  const [attachments, setAttachments] = useState([]);
+  const [uploadBusy, setUploadBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -67,6 +70,9 @@ export default function TaskFormModal({ open, task, onClose, onSaved }) {
   useEffect(() => {
     if (open && isEdit && tab === "comments") {
       commentApi.byTask(task.id).then(setComments).catch(() => setComments([]));
+    }
+    if (open && isEdit && tab === "attachments") {
+      attachmentApi.byTask(task.id).then(setAttachments).catch(() => setAttachments([]));
     }
   }, [open, isEdit, tab, task]);
 
@@ -130,6 +136,27 @@ export default function TaskFormModal({ open, task, onClose, onSaved }) {
     } catch (err) {
       setError(err.response?.data?.message || "Failed to delete comment");
     }
+  };
+
+  const onUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadBusy(true);
+    try {
+      const uploaded = await attachmentApi.upload(task.id, file);
+      setAttachments((a) => [...a, uploaded]);
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to upload file");
+    } finally {
+      setUploadBusy(false);
+    }
+  };
+
+  const formatSize = (b) => {
+    if (b < 1024) return `${b} B`;
+    if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+    return `${(b / 1024 / 1024).toFixed(1)} MB`;
   };
 
   return (
@@ -238,6 +265,41 @@ export default function TaskFormModal({ open, task, onClose, onSaved }) {
             </div>
           </div>
         </form>
+      )}
+
+      {tab === "attachments" && isEdit && (
+        <div className="attachments">
+          <label className="btn btn--primary" style={{ alignSelf: "flex-start", cursor: "pointer" }}>
+            {uploadBusy ? "Uploading…" : "Upload file"}
+            <input
+              type="file"
+              style={{ display: "none" }}
+              onChange={onUpload}
+              disabled={uploadBusy}
+            />
+          </label>
+          <div className="attachments__list">
+            {attachments.length === 0 && <div className="empty">No files attached.</div>}
+            {attachments.map((a) => (
+              <div key={a.id} className="attachment">
+                <div className="attachment__main">
+                  <strong>{a.filename}</strong>
+                  <span className="attachment__meta">
+                    {a.contentType || "unknown"} · {formatSize(a.sizeBytes)} · {new Date(a.uploadedAt).toLocaleString()}
+                  </span>
+                </div>
+                <a
+                  href={attachmentApi.downloadUrl(a.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn"
+                >
+                  Download
+                </a>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {tab === "comments" && isEdit && (
