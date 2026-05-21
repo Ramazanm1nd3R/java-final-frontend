@@ -159,6 +159,21 @@ export default function TaskFormModal({ open, task, onClose, onSaved }) {
     return `${(b / 1024 / 1024).toFixed(1)} MB`;
   };
 
+  const removeTask = async () => {
+    if (!isEdit) return;
+    if (!confirm(`Delete task "${task.title}"? This cannot be undone.`)) return;
+    setSaving(true);
+    try {
+      await taskApi.remove(task.id);
+      onSaved?.(null);
+      onClose?.();
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to delete task");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <Modal
       open={open}
@@ -168,6 +183,12 @@ export default function TaskFormModal({ open, task, onClose, onSaved }) {
       footer={
         tab === "details" ? (
           <>
+            {isEdit && (
+              <button type="button" className="btn btn--danger" onClick={removeTask}
+                      disabled={saving} style={{ marginRight: "auto" }}>
+                Delete
+              </button>
+            )}
             <button type="button" className="btn" onClick={onClose} disabled={saving}>Cancel</button>
             <button type="submit" form="task-form" className="btn btn--primary" disabled={saving}>
               {saving ? "Saving…" : isEdit ? "Save changes" : "Create task"}
