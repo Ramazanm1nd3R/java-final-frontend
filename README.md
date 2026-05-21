@@ -1,16 +1,77 @@
-# React + Vite
+# OspanRamazan ToDo — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + Vite frontend for the Spring Boot ToDo backend. Postman-like UI
+(white + orange light theme, dark gray + orange dark theme) covering exactly
+what the backend exposes: auth, projects, tasks, categories, tags, comments
+and file attachments.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- React 19 + Vite 8
+- React Router 7
+- axios
+- Plain CSS with theme tokens (`[data-theme="dark"]`)
 
-## React Compiler
+## Run
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The backend must be reachable at `http://localhost:8080` (default for
+`docker compose up` in the sibling `ToDo/` project).
 
-## Expanding the ESLint configuration
+```bash
+npm install
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The dev server runs on `http://localhost:5173` and proxies `/api` and
+`/actuator` to the backend, so there is no CORS dance.
+
+Override the backend target if needed:
+
+```bash
+VITE_API_PROXY=http://localhost:9090 npm run dev
+```
+
+Production build:
+
+```bash
+npm run build
+npm run preview
+```
+
+## Project layout
+
+```
+src/
+├── api/            axios client + per-resource endpoint helpers
+├── auth/           AuthContext, ProtectedRoute
+├── components/     TopBar, Sidebar, Layout, Modal, UserMenu, ui.css, Table.css
+├── pages/          LoginPage, RegisterPage, TasksScreen, TasksPage,
+│                   TaskFormModal, ProjectsPage, CategoriesPage, TagsPage
+├── theme/          ThemeContext (light/dark, persisted to localStorage)
+├── App.jsx         Route tree
+├── index.css       CSS variables and global reset
+└── main.jsx        ReactDOM root
+```
+
+## What is covered
+
+| Backend feature | Where it lives in the UI |
+| --- | --- |
+| `POST /api/auth/register` | `RegisterPage` |
+| `POST /api/auth/login` | `LoginPage` |
+| `GET /api/users/me` | bootstrap in `AuthContext` + `UserMenu` |
+| `GET /api/tasks` with paging/sort/search/filter | `TasksPage` toolbar + table |
+| `POST/PUT/DELETE /api/tasks` | `TaskFormModal` Details tab + Delete button |
+| `GET/POST/DELETE /api/comments` | `TaskFormModal` Comments tab |
+| `GET/POST /api/attachments` | `TaskFormModal` Attachments tab |
+| `/api/attachments/{id}/download` | Download link per attachment |
+| `GET/POST/PUT/DELETE /api/projects` | `ProjectsPage` |
+| `GET/POST/PUT/DELETE /api/categories` | `CategoriesPage` |
+| `GET/POST/PUT/DELETE /api/tags` | `TagsPage` |
+
+## Theming
+
+CSS variables defined in `src/index.css`. `ThemeContext` toggles
+`data-theme="dark"` on `<html>` and persists the choice. The orange accent
+is shared by both themes — the surrounding surfaces flip between
+white and dark gray.
